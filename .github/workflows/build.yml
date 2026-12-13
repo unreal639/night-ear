@@ -1,0 +1,49 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write   # 发布 Release 需要
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      BUILD_TOOLS: 35.0.0
+      PLATFORM: android-35
+    steps:
+      - uses: actions/checkout@v4
+        # with:
+        #   lfs: true   # 如果 assets 里的模型文件用了 Git LFS，取消注释
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+
+      - name: 安装 SDK 组件
+        run: |
+          sdkmanager "platforms;${PLATFORM}" "build-tools;${BUILD_TOOLS}"
+
+      - name: 构建
+        run: |
+          chmod +x build.sh
+          ./build.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: night-ear-debug
+          path: night-ear-debug.apk
+
+      - name: 发布 Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: night-ear-debug.apk
